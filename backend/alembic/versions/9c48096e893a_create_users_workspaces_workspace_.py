@@ -17,7 +17,7 @@ down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-workspace_role = postgresql.ENUM("owner", "admin", "member", name="workspace_role")
+workspace_role = postgresql.ENUM("owner", "admin", "member", name="workspace_role", create_type=False)
 
 
 def upgrade() -> None:

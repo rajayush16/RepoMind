@@ -121,10 +121,15 @@ async def delete_repository(
 
 
 async def _get_owned_repository(
-    db: AsyncSession, workspace: Workspace, repository_id: uuid.UUID
+    db: AsyncSession, workspace: Workspace, repository_id: uuid.UUID, *, for_update: bool = False
 ) -> Repository:
-    repository = await db.get(Repository, repository_id)
-    if repository is None or repository.workspace_id != workspace.id:
+    query = select(Repository).where(
+        Repository.id == repository_id, Repository.workspace_id == workspace.id
+    )
+    if for_update:
+        query = query.with_for_update()
+    repository = await db.scalar(query)
+    if repository is None:
         raise NotFoundError("Repository not found.")
     return repository
 
@@ -135,7 +140,7 @@ async def trigger_indexing(
     workspace: Workspace = Depends(get_current_workspace),
     db: AsyncSession = Depends(get_db),
 ) -> IndexingJob:
-    repository = await _get_owned_repository(db, workspace, repository_id)
+    repository = await _get_owned_repository(db, workspace, repository_id, for_update=True)
 
     if repository.indexing_status in INDEXING_IN_PROGRESS_STATUSES:
         raise ConflictError("This repository is already being indexed.")

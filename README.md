@@ -75,6 +75,7 @@ cd backend
 python -m venv .venv
 . .venv/Scripts/activate   # Windows (Git Bash: source .venv/Scripts/activate)
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -98,11 +99,17 @@ npm run dev
 
 App runs at `http://localhost:3000`.
 
-### 5. Full stack via Docker Compose (once all phases land)
+### 5. Full stack via Docker Compose
 
 ```bash
 docker compose up --build
 ```
+
+The `migrate` service applies Alembic migrations after PostgreSQL is healthy.
+The API and worker start once migrations succeed. Compose builds its database
+URL from the PostgreSQL settings in `.env` and uses `postgres` as the hostname.
+Set `COMPOSE_DATABASE_URL` if the credentials require URL encoding or you need
+to use a different database. Host-run commands use `DATABASE_URL`.
 
 ## Environment variables
 

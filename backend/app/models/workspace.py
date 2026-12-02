@@ -34,5 +34,7 @@ class WorkspaceMember(Base, TimestampMixin):
         GUID, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     role: Mapped[WorkspaceRole] = mapped_column(
-        Enum(WorkspaceRole, name="workspace_role"), default=WorkspaceRole.MEMBER, nullable=False
+        Enum(WorkspaceRole, name="workspace_role", values_callable=lambda roles: [role.value for role in roles]),
+        default=WorkspaceRole.MEMBER,
+        nullable=False,
     )

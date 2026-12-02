@@ -24,15 +24,18 @@ class FakeLLMProvider(LLMProvider):
     def __init__(self, response_text: str = "The answer is right here.") -> None:
         self._response_text = response_text
         self.call_count = 0
+        self.search_term: str | None = None
+        self.answer_messages: list[ChatMessage] = []
 
     async def generate(self, messages: list[ChatMessage], *, max_tokens: int = 1024) -> str:
         self.call_count += 1
-        return self._response_text
+        return self._response_text if self.search_term is None else self.search_term
 
     async def generate_stream(
         self, messages: list[ChatMessage], *, max_tokens: int = 1024
     ) -> AsyncIterator[str]:
         self.call_count += 1
+        self.answer_messages = messages
         for word in self._response_text.split(" "):
             yield word + " "
 
@@ -124,6 +127,15 @@ async def test_ask_streams_answer_and_persists_real_citations(
     assert messages[1]["model"] == "fake-model-1"
     assert messages[1]["insufficient_evidence"] is False
     assert any(c["file_path"] == "auth.py" for c in messages[1]["citations"])
+
+    fake_provider.search_term = "authenticate"
+    follow_up = await client.post(
+        f"/api/conversations/{conversation_id}/messages", json={"question": "What does it call?"}
+    )
+    assert follow_up.status_code == 200
+    assert "auth.py" in follow_up.text
+    assert '"role": "user", "content": "authenticate"' in fake_provider.answer_messages[-1].content
+    assert "Question: What does it call?" in fake_provider.answer_messages[-1].content
 
 
 @pytest.mark.asyncio

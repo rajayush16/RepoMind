@@ -70,15 +70,16 @@ async def run_indexing(
         await db.commit()
         await db.refresh(job)
 
-        access_token: str | None = None
-        if repository.connected_by_user_id:
-            user = await db.get(User, repository.connected_by_user_id)
-            if user and user.github_access_token_encrypted:
-                access_token = decrypt_secret(user.github_access_token_encrypted, settings)
-
-        clone_url = f"https://github.com/{repository.full_name}.git"
+        job_id = job.id
 
         try:
+            access_token: str | None = None
+            if repository.connected_by_user_id:
+                user = await db.get(User, repository.connected_by_user_id)
+                if user and user.github_access_token_encrypted:
+                    access_token = decrypt_secret(user.github_access_token_encrypted, settings)
+
+            clone_url = f"https://github.com/{repository.full_name}.git"
             with clone_repository(clone_url, repository.selected_branch, access_token) as (
                 workdir,
                 commit_sha,
@@ -90,7 +91,6 @@ async def run_indexing(
 
                 await db.execute(delete(CodeSymbol).where(CodeSymbol.repository_id == repository_id))
                 await db.execute(delete(IndexedFile).where(IndexedFile.repository_id == repository_id))
-                await db.commit()
 
                 parsed_files: list[tuple[str, str, ParsedFile]] = []
                 total_symbols = 0
@@ -140,6 +140,8 @@ async def run_indexing(
                     job.files_processed += 1
 
                 job.symbols_extracted = total_symbols
+                repository.file_count = job.files_processed
+                repository.symbol_count = total_symbols
                 await db.commit()
 
                 graph_result = await write_graph(settings, str(repository_id), parsed_files)
@@ -158,24 +160,22 @@ async def run_indexing(
                 else:
                     logger.info("embedding_write_skipped", reason="no embedding provider configured")
 
-                repository.file_count = len(indexable_files)
-                repository.symbol_count = total_symbols
                 repository.indexing_status = "indexed"
 
                 job.status = IndexingJobStatus.SUCCESS
                 job.finished_at = datetime.now(timezone.utc)
                 await db.commit()
 
-        except CloneError as exc:
-            job.status = IndexingJobStatus.FAILED
-            job.error_message = str(exc)
-            job.finished_at = datetime.now(timezone.utc)
-            repository.indexing_status = "failed"
-            await db.commit()
         except Exception as exc:  # noqa: BLE001
+            await db.rollback()
+            job = await db.get(IndexingJob, job_id)
+            repository = await db.get(Repository, repository_id)
+            if job is None or repository is None:
+                raise
             job.status = IndexingJobStatus.FAILED
-            job.error_message = f"{type(exc).__name__}: {exc}"
+            job.error_message = str(exc) if isinstance(exc, CloneError) else f"{type(exc).__name__}: {exc}"
             job.finished_at = datetime.now(timezone.utc)
             repository.indexing_status = "failed"
             await db.commit()
-            raise
+            if not isinstance(exc, CloneError):
+                raise

@@ -27,7 +27,11 @@ class Investigation(Base, TimestampMixin):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     stack_trace: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[InvestigationStatus] = mapped_column(
-        Enum(InvestigationStatus, name="investigation_status"),
+        Enum(
+            InvestigationStatus,
+            name="investigation_status",
+            values_callable=lambda statuses: [status.value for status in statuses],
+        ),
         default=InvestigationStatus.RUNNING,
         nullable=False,
     )

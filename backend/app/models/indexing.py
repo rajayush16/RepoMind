@@ -23,7 +23,11 @@ class IndexingJob(Base, TimestampMixin):
         GUID, ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False, index=True
     )
     status: Mapped[IndexingJobStatus] = mapped_column(
-        Enum(IndexingJobStatus, name="indexing_job_status"),
+        Enum(
+            IndexingJobStatus,
+            name="indexing_job_status",
+            values_callable=lambda statuses: [status.value for status in statuses],
+        ),
         default=IndexingJobStatus.QUEUED,
         nullable=False,
     )

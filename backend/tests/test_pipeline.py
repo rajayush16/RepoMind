@@ -159,6 +159,23 @@ async def test_run_indexing_is_idempotent_across_reindex(
         assert len(jobs) == 2
         assert all(job.status == IndexingJobStatus.SUCCESS for job in jobs)
 
+    def failing_parse(content: str, language: str):
+        raise ValueError("simulated parsing failure")
+
+    monkeypatch.setattr(pipeline, "parse_source", failing_parse)
+    with pytest.raises(ValueError, match="simulated parsing failure"):
+        await pipeline.run_indexing(
+            seeded_repository.id, session_factory=TestSessionLocal, settings=get_test_settings()
+        )
+
+    async with TestSessionLocal() as db:
+        assert len((await db.scalars(select(IndexedFile))).all()) == 2
+        assert len((await db.scalars(select(CodeSymbol))).all()) == 4
+        failed_job = (
+            await db.scalars(select(IndexingJob).where(IndexingJob.status == IndexingJobStatus.FAILED))
+        ).one()
+        assert "simulated parsing failure" in failed_job.error_message
+
 
 @pytest.mark.asyncio
 async def test_run_indexing_marks_job_failed_on_clone_error(

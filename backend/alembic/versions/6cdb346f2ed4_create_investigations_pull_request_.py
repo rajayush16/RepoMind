@@ -17,7 +17,9 @@ down_revision: Union[str, None] = 'da32ba5a8376'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-investigation_status = postgresql.ENUM("running", "complete", "failed", name="investigation_status")
+investigation_status = postgresql.ENUM(
+    "running", "complete", "failed", name="investigation_status", create_type=False
+)
 
 
 def upgrade() -> None:

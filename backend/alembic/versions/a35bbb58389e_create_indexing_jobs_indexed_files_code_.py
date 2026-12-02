@@ -18,7 +18,7 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 indexing_job_status = postgresql.ENUM(
-    "queued", "running", "success", "failed", name="indexing_job_status"
+    "queued", "running", "success", "failed", name="indexing_job_status", create_type=False
 )
 
 
